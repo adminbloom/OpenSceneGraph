@@ -3,6 +3,7 @@
 #include <osgDB/ObjectWrapper>
 #include <osgDB/InputStream>
 #include <osgDB/OutputStream>
+#include <osgDB/Options>
 
 static bool checkChildren( const osg::Group& node )
 {
@@ -24,6 +25,17 @@ static bool readChildren( osgDB::InputStream& is, osg::Group& node )
 
 static bool writeChildren( osgDB::OutputStream& os, const osg::Group& node )
 {
+    const osgDB::Options* options = os.getOptions();
+    if (options)
+    {
+        osgDB::WriteChildrenCallback* cb = options->getWriteChildrenCallback();
+        if (cb && cb->suppressChildren(node, os))
+        {
+            os << (unsigned int)0 << os.BEGIN_BRACKET << std::endl;
+            os << os.END_BRACKET << std::endl;
+            return true;
+        }
+    }
     unsigned int size = node.getNumChildren();
     os << size << os.BEGIN_BRACKET << std::endl;
     for ( unsigned int i=0; i<size; ++i )

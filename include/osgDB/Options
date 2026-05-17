@@ -20,8 +20,27 @@
 #include <deque>
 #include <list>
 #include <iosfwd>
+#include <osg/Group>
 
 namespace osgDB {
+
+class OutputStream;
+
+class OSGDB_EXPORT WriteChildrenCallback : public osg::Referenced
+{
+public:
+    /**
+     * Callback invoked by osg::Group's writeChildren serializer before writing child nodes.
+     * This allows custom logic to intercept and conditionally suppress child serialization
+     * for specific node types (e.g., CAD groups that cache children to external files).
+     *
+     * @param node The osg::Group being serialized
+     * @param os The OutputStream being written to
+     * @return true to suppress writing children for this group, false for normal serialization
+     */
+    virtual bool suppressChildren(const osg::Group& node, OutputStream& os) = 0;
+    virtual ~WriteChildrenCallback() {}
+};
 
 
 /** Options base class used for passing options into plugins to control their operation.*/
@@ -98,14 +117,16 @@ class OSGDB_EXPORT Options : public osg::Object
             osg::Object(true),
             _objectCacheHint(CACHE_ARCHIVES),
             _precisionHint(FLOAT_PRECISION_ALL),
-            _buildKdTreesHint(NO_PREFERENCE) {}
+            _buildKdTreesHint(NO_PREFERENCE),
+            _writeChildrenCallback(0) {}
 
         Options(const std::string& str):
             osg::Object(true),
             _str(str),
             _objectCacheHint(CACHE_ARCHIVES),
             _precisionHint(FLOAT_PRECISION_ALL),
-            _buildKdTreesHint(NO_PREFERENCE)
+            _buildKdTreesHint(NO_PREFERENCE),
+            _writeChildrenCallback(0)
         {
             parsePluginStringData(str);
         }
@@ -242,6 +263,19 @@ class OSGDB_EXPORT Options : public osg::Object
         const osg::observer_ptr<osg::Node>& getTerrain() const { return _terrain; }
 
 
+        /**
+         * Set the callback to be invoked by osg::Group's writeChildren serializer.
+         * The callback can conditionally suppress child serialization for specific groups.
+         * @param cb Pointer to the callback object (reference-counted)
+         */
+        void setWriteChildrenCallback(WriteChildrenCallback* cb) { _writeChildrenCallback = cb; }
+
+        /**
+         * Get the current WriteChildrenCallback.
+         * @return Pointer to the callback object, or null if none set
+         */
+        WriteChildrenCallback* getWriteChildrenCallback() const { return _writeChildrenCallback.get(); }
+
     protected:
 
         virtual ~Options() {}
@@ -266,6 +300,8 @@ class OSGDB_EXPORT Options : public osg::Object
         osg::ref_ptr<FileCache>             _fileCache;
 
         osg::observer_ptr<osg::Node>        _terrain;
+
+        osg::ref_ptr<WriteChildrenCallback> _writeChildrenCallback;
 };
 
 }
